@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Roleta com Ponteiro Fixo</title>
+<style>
+  :root{
+    --amarelo:#f6c313;
+    --preto:#111111;
+    --vermelho:#e63946;
+  }
+  body{
+    margin:0;
+    min-height:100vh;
+    display:flex;
+    justify-content:center;
+    align-items:center;
+    background:#f9fafb;
+    font-family:Arial, sans-serif;
+  }
+  .wrap{
+    position:relative;
+    width:min(92vw,560px);
+    text-align:center;
+  }
+  canvas{
+    width:100%;
+    height:auto;
+    display:block;
+  }
+  /* Ponteiro fixo */
+  .pointer{
+    position:absolute;
+    top:0; left:50%;
+    transform:translateX(-50%);
+    width:0; height:0;
+    border-left:25px solid transparent;
+    border-right:25px solid transparent;
+    border-bottom:45px solid var(--vermelho);
+    z-index:10;
+  }
+  .panel{ margin-top:16px; }
+  button{
+    background:#111827;
+    color:white;
+    border:0;
+    padding:12px 20px;
+    border-radius:999px;
+    font-weight:700;
+    cursor:pointer;
+  }
+  .result{
+    margin-top:12px;
+    font-size:20px;
+    font-weight:700;
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <canvas id="wheel" width="800" height="800"></canvas>
+  <div class="pointer"></div>
+  <div class="panel">
+    <button id="spinBtn">Girar</button>
+  </div>
+  <div class="result" id="result">Clique em girar</div>
+</div>
+
+<script>
+const slices = [
+  { label:"R$50",     color:"#f6c313", text:"#111" }, 
+  { label:"R$1.000",  color:"#111111", text:"#fff" },
+  { label:"Perdeu tudo", color:"#e63946", text:"#fff" }, 
+  { label:"R$50",     color:"#111111", text:"#fff" },
+  { label:"R$50",     color:"#f6c313", text:"#111" },
+  { label:"R$100",    color:"#111111", text:"#fff" },
+  { label:"R$50",     color:"#f6c313", text:"#111" },
+  { label:"+1 Chance",color:"#111111", text:"#fff" }
+];
+
+const canvas=document.getElementById("wheel"),ctx=canvas.getContext("2d");
+const w=canvas.width,h=canvas.height,cx=w/2,cy=h/2,r=w/2-16;
+const step=2*Math.PI/slices.length;
+let current=0,spinning=false;
+
+// Sons
+const tick = new Audio("https://actions.google.com/sounds/v1/cartoon/wood_plank_flicks.ogg");
+const ding = new Audio("https://actions.google.com/sounds/v1/alarms/beep_short.ogg");
+
+function draw(angle=0){
+  ctx.clearRect(0,0,w,h);
+  ctx.save(); ctx.translate(cx,cy); ctx.rotate(angle);
+  for(let i=0;i<slices.length;i++){
+    const a0=i*step,a1=a0+step;
+    ctx.beginPath(); ctx.moveTo(0,0); ctx.arc(0,0,r,a0,a1);
+    ctx.closePath(); ctx.fillStyle=slices[i].color; ctx.fill();
+    ctx.strokeStyle="#fff"; ctx.stroke();
+
+    // Texto
+    ctx.save(); 
+    ctx.rotate(a0+step/2); 
+    ctx.translate(r*0.6,0); 
+    ctx.rotate(Math.PI/2); 
+    ctx.fillStyle=slices[i].text;
+    ctx.font="bold 36px Arial"; 
+    ctx.textAlign="center"; 
+    ctx.textBaseline="middle"; 
+    ctx.fillText(slices[i].label,0,0); 
+    ctx.restore();
+  }
+  ctx.restore();
+}
+draw();
+
+function spin(){
+  if(spinning) return; spinning=true;
+  const extra=4+Math.random()*2; 
+  const targetAngle=2*Math.PI*extra;
+  const start=current,delta=targetAngle;
+  const dur=5000,t0=performance.now();
+  let lastTick=0;
+  function anim(t){
+    const p=Math.min(1,(t-t0)/dur),e=1-Math.pow(1-p,3);
+    const ang=start+delta*e; 
+    draw(ang);
+    current=ang%(2*Math.PI);
+
+    // Tic sonoro
+    const tickPos=Math.floor(current/(step/3));
+    if(tickPos!==lastTick){
+      tick.currentTime=0;
+      tick.play();
+      lastTick=tickPos;
+    }
+
+    if(p<1){ requestAnimationFrame(anim);} else{
+      current=ang%(2*Math.PI);
+
+      // Ajuste: índice depende da posição do ponteiro fixo (cima, 0 rad)
+      const index = Math.floor((slices.length - (current / step)) % slices.length);
+      const prize=slices[index].label;
+
+      document.getElementById("result").textContent="Resultado: "+prize;
+      ding.play();
+      spinning=false;
+    }
+  }
+  requestAnimationFrame(anim);
+}
+document.getElementById("spinBtn").onclick=spin;
+</script>
+</body>
+</html>
